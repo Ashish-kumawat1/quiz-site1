@@ -15,6 +15,9 @@ let opt3 = document.querySelector(".opt3");
 let opt4 = document.querySelector(".opt4");
 let submitButton = document.querySelector(".submit");
 let resultsContainer = document.querySelector(".result-container");
+let timeLeftSpan = document.querySelector('.time-left');
+let currentQuestionSpan = document.querySelector('.current-question');
+let totalQuestionsSpan = document.querySelector('.total-questions');
 // let radioButtons = document.querySelectorAll('input[type="radio"]');
 
 
@@ -36,6 +39,8 @@ function startQuizFunction() {
         let i = 0;
         console.log(data);
         let quizData = data.results;
+    // Update total questions in UI
+    totalQuestionsSpan.textContent = quizData.length;
         console.log(quizData);
         let question = quizData[i].question;
         questionLine.textContent = `Q${[i + 1]}. ${question}`;
@@ -61,6 +66,47 @@ function startQuizFunction() {
         previousButton.classList.add("hide");
 
         let userAnswers = []; // Array to store user answers
+        let timerId = null;
+        const QUESTION_TIME = 30; // seconds
+        let remainingTime = QUESTION_TIME;
+
+        function startTimer() {
+            clearTimer();
+            remainingTime = QUESTION_TIME;
+            updateTimeUI();
+            timerId = setInterval(() => {
+                remainingTime -= 1;
+                updateTimeUI();
+                if (remainingTime <= 0) {
+                    clearTimer();
+                    // Auto-skip/advance when time runs out
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function clearTimer() {
+            if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+        }
+
+        function updateTimeUI() {
+            if (timeLeftSpan) timeLeftSpan.textContent = String(remainingTime);
+            if (currentQuestionSpan) currentQuestionSpan.textContent = String(i + 1);
+        }
+
+        function handleTimeout() {
+            // If user hasn't selected an answer, leave undefined and just move on
+            if (i < quizData.length - 1) {
+                i++;
+                loadQuestion(i);
+            } else {
+                // Last question timed out -> submit
+                submitQuiz();
+            }
+        }
 
         function resetOptions() {
             // Reset all radio buttons
@@ -87,6 +133,8 @@ function startQuizFunction() {
                 userAnswers[i] = selectedOption.value; // Save the selected answer
                 i++;
                 if (i < quizData.length) {
+                        // start/reset timer for the newly loaded question
+                        startTimer();
                     questionLine.textContent = `Q${[i + 1]}. ${quizData[i].question}`;
                     copyIncorrect = [...quizData[i].incorrect_answers];
                     AllAnswers = [...copyIncorrect, quizData[i].correct_answer];
@@ -126,6 +174,8 @@ function startQuizFunction() {
         previousButton.addEventListener("click", () => {
             if (i > 0) {
                 i--;
+                // start/reset timer for the newly loaded question
+                startTimer();
                 questionLine.textContent = `Q${[i + 1]}. ${quizData[i].question}`;
                 copyIncorrect = [...quizData[i].incorrect_answers];
                 AllAnswers = [...copyIncorrect, quizData[i].correct_answer];
@@ -161,6 +211,8 @@ function startQuizFunction() {
          skipButton.addEventListener("click", () => {
             i++;
             if (i < quizData.length) {
+                // start/reset timer for the newly loaded question
+                startTimer();
                 questionLine.textContent = `Q${[i + 1]}. ${quizData[i].question}`;
                 copyIncorrect = [...quizData[i].incorrect_answers];
                 AllAnswers = [...copyIncorrect, quizData[i].correct_answer];
@@ -200,17 +252,63 @@ function startQuizFunction() {
                 }
             }
         });
+        function loadQuestion(index) {
+            questionLine.textContent = `Q${[index + 1]}. ${quizData[index].question}`;
+            copyIncorrect = [...quizData[index].incorrect_answers];
+            AllAnswers = [...copyIncorrect, quizData[index].correct_answer];
+            AllAnswers.sort(() => Math.random() - 0.5);
+
+            // Check if the question type is boolean
+            if (quizData[index].type === "boolean") {
+                optionOne.textContent = AllAnswers[0];
+                optionTwo.textContent = AllAnswers[1];
+                opt3.classList.add("hide");
+                opt4.classList.add("hide");
+            } else {
+                optionOne.textContent = AllAnswers[0];
+                optionTwo.textContent = AllAnswers[1];
+                optionThree.textContent = AllAnswers[2];
+                optionFour.textContent = AllAnswers[3];
+                opt3.classList.remove("hide");
+                opt4.classList.remove("hide");
+            }
+
+            resetOptions(); // Reset radio buttons for the question
+            loadSavedAnswer(index); // Load any saved answer
+            // UI buttons
+            if (index === quizData.length - 1) {
+                submitcontainer.classList.remove("hide");
+                nextButton.classList.add("hide");
+            } else {
+                submitcontainer.classList.add("hide");
+                nextButton.classList.remove("hide");
+            }
+            if (index === 0) {
+                previousButton.classList.add("hide");
+            } else {
+                previousButton.classList.remove("hide");
+            }
+            // update question count and start timer
+            updateTimeUI();
+            startTimer();
+        }
+
         function submitQuiz() {
             const selectedOption = document.querySelector('input[name="answer"]:checked');
             if (selectedOption) {
                 userAnswers[i] = selectedOption.value; // Save the selected answer
             }
             loadSavedAnswer(i); // Load the saved answer for the last question
+            // clear timer when submitting
+            clearTimer();
             resultsContainer.classList.remove("hide");
             QuestionContainer.classList.add("hide");
             submitButton.classList.add("hide");
             console.log(userAnswers);};
         submitButton.addEventListener("click", submitQuiz);
+
+        // Start timer for first question
+        startTimer();
 
     }).catch((error) => {
         console.log(error);
